@@ -3,7 +3,7 @@
  *
  * Features:
  * - Per-project cache isolation using absolute path with user@host prefix
- * - Support for ALL providers (not just specific ones)
+ * - Opt-in per provider via setCacheKey: true (avoids injecting into unsupported APIs)
  * - Debug logging to file (same directory as plugin)
  * - Smart cache key generation with multiple fallbacks
  * - Unified session header and cache key management
@@ -301,6 +301,15 @@ class ContextCachePluginRuntime {
   handleChatParams(input, output) {
     this.logger.logInputStructureOnce(input);
     this.logger.log("Processing provider");
+
+    // Guard: only inject promptCacheKey when the provider explicitly opts in
+    // via setCacheKey: true. This prevents sending the field to APIs that
+    // don't recognize it (e.g. Google Gemini).
+    const setCacheKey = input?.provider?.options?.setCacheKey;
+    if (!setCacheKey) {
+      this.logger.log("setCacheKey not enabled for this provider, skipping promptCacheKey injection");
+      return;
+    }
 
     const cacheKeyInfo = this.keyResolver.resolveCacheKey(input);
     if (!cacheKeyInfo) {
